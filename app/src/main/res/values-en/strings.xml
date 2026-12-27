@@ -409,7 +409,7 @@
     <string name="brightness_day">Day</string>
     <string name="brightness_night">Night</string>
     <string name="brightness_level">%1$d%%</string>
-    <string name="brightness_all_apps_help">“Only in LiteDash” needs no permission. “In all apps” changes the brightness of the whole screen, and Android asks for permission to modify system settings; the day-to-night change applies when you return to LiteDash.</string>
+    <string name="brightness_all_apps_help">“Only in LiteDash” needs no permission. “In all apps” changes the brightness of the whole screen, and Android asks for permission to modify system settings; it only applies when day/night changes and will not overwrite manual adjustments when you return.</string>
     <string name="brightness_only_litedash">Only in LiteDash</string>
     <string name="brightness_all_apps">In all apps</string>
     <string name="brightness_permission">Permission missing: allow “Modify system settings” for LiteDash.</string>
@@ -1069,4 +1069,19 @@
     <string name="service_distance_since">Driven since the last service</string>
     <string name="service_distance_due">Service is due (mileage)</string>
     <string name="service_distance_done_question">Mark the service as done? The distance to the next one starts over.</string>
+    <string name="drawer_more_apps">More apps</string>
+    <string name="drawer_less_apps">Fewer apps</string>
+    <string name="quick_panel_title">Quick shortcuts</string>
+    <string name="quick_brightness_permission">Allow system brightness</string>
+    <string name="quick_auto">Auto</string>
+    <string name="quick_360_camera">360° Camera</string>
+    <string name="quick_dvr">DVR</string>
+    <string name="quick_notifications">Notifications</string>
+    <string name="quick_light">Light</string>
+    <string name="quick_dark">Dark</string>
+    <string name="swipe_down_title">Swipe down</string>
+    <string name="swipe_down_quick_panel">Quick panel</string>
+    <string name="swipe_down_off">Off</string>
+    <string name="swipe_down_help">What opens when you swipe down from the top bar or an empty spot on the home screen.</string>
+    <string name="quick_update">Update</string>
 </resources>

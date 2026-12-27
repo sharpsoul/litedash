@@ -29,7 +29,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.irvingguerra.litedash.core.ui.CardLook
 import com.irvingguerra.litedash.core.ui.LiteDashTheme
 import com.irvingguerra.litedash.core.ui.LocalCardLook
-import com.irvingguerra.litedash.feature.link.PhoneLink
 
 class MainActivity : ComponentActivity() {
     private val dependencies get() = (application as LiteDashApp).dependencies
@@ -132,13 +131,13 @@ class MainActivity : ComponentActivity() {
     // busca seguido solo si alguna se ve; avisarle no lo crea (sin celular vinculado no existe hasta que se pide).
     override fun onStart() {
         super.onStart()
-        if (visibleWindows++ == 0) (application as LiteDashApp).phoneIfCreated()?.visible(true)
+        visibleWindows++
         HostWidgets.visibility(true)
     }
 
     override fun onStop() {
         super.onStop()
-        if (--visibleWindows == 0) (application as LiteDashApp).phoneIfCreated()?.visible(false)
+        visibleWindows--
         HostWidgets.visibility(visibleWindows > 0)
     }
 
@@ -159,9 +158,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         inFront = true
         dependencies.music.cancelReturn()
-        // Al abrir LiteDash se busca al celular vinculado. Sin vínculo el enlace ni se arma (Ajustes → Celular lo arma
-        // para el QR); si ya existe, se le avisa igual.
-        if (PhoneLink.isPaired(this)) dependencies.phone.start() else (application as LiteDashApp).phoneIfCreated()?.start()
         revision.intValue++
         refit()
     }

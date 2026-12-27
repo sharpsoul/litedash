@@ -235,9 +235,7 @@ private fun Permissions(d: Dependencies, revision: Int) {
     }
     // La red local (celular con Connect, OBD por Wi‑Fi): desde Android 17. Al darla, el enlace con el celular busca de una vez.
     if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_SDK) {
-        PermissionRow(Icons.wifi, stringResource(R.string.module_local_network), listOf(LOCAL_NETWORK_PERMISSION), revision) {
-            d.phoneIfCreated()?.permissionChanged()
-        }
+        PermissionRow(Icons.wifi, stringResource(R.string.module_local_network), listOf(LOCAL_NETWORK_PERMISSION), revision)
     }
     // Tu música en la memoria o el USB (y, hasta Android 12, las fotos del explorador propio).
     PermissionRow(Icons.music, stringResource(R.string.module_files), listOf(Library.permission), revision)

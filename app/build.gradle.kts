@@ -90,7 +90,9 @@ android {
         create("github") {
             dimension = "channel"
             buildConfigField("String", "CHANNEL", "\"github\"")
-            buildConfigField("String", "UPDATES_URL", "\"https://api.github.com/repos/IrvingGuerra/litedash/releases?per_page=20\"")
+            val updatesUrl = (findProperty("updatesUrl") as String?)
+                ?: "https://api.github.com/repos/sharpsoul/litedash/releases?per_page=20"
+            buildConfigField("String", "UPDATES_URL", "\"$updatesUrl\"")
         }
     }
 
@@ -173,7 +175,6 @@ dependencies {
     implementation(project(":core:vehicle"))
     implementation(project(":feature:obd"))
     implementation(project(":feature:tpms"))
-    implementation(project(":feature:link"))
 
     // Compose (foundation y ui) llega de core:ui; el BOM fija la versión de lo de Compose que trae activity-compose.
     implementation(platform(libs.compose.bom))

@@ -21,9 +21,6 @@ import com.irvingguerra.litedash.feature.tpms.UsbAttachActivity
 import com.irvingguerra.litedash.feature.apps.AppRepository
 import com.irvingguerra.litedash.feature.car.CarExtras
 import com.irvingguerra.litedash.feature.car.CarRepository
-import com.irvingguerra.litedash.feature.link.PhoneLink
-import com.irvingguerra.litedash.feature.link.PhoneSound
-import com.irvingguerra.litedash.feature.link.ScreenInfo
 import com.irvingguerra.litedash.feature.map.TileStore
 import com.irvingguerra.litedash.feature.music.MusicRepository
 import com.irvingguerra.litedash.feature.music.NotificationListener
@@ -40,32 +37,6 @@ private const val MOVING_KMH = 10f
  * dividida y el servicio de avisos (este solo si ya existen). Todo es perezoso.
  */
 class LiteDashApp : Application() {
-    /** El enlace con el celular: aparte para saber si ya existe sin crearlo ([phoneIfCreated]). */
-    private val phoneLazy = lazy {
-        val d = dependencies
-        val carName = { d.prefs.carName ?: d.cars.pkg(d.prefs.carModel)?.name ?: getString(R.string.my_car) }
-        PhoneLink(this) {
-            ScreenInfo(BuildConfig.VERSION_NAME, carName(), d.prefs.carModel ?: "", Build.MODEL)
-        }.also { link ->
-            wirePhoneMusic(link, d.music) { sound ->
-                getString(if (sound == PhoneSound.CALLS) R.string.phone_calls_only else R.string.phone_no_sound)
-            }
-            val edit = PhoneCarEdit(link, d.prefs, d.cars) { getString(it) }
-            wirePhoneCar(link, d.prefs, d.cars, edit, carName)
-            wirePhoneState(link) { dependencies }
-            wirePhoneReport(link, this) { dependencies }
-            wirePhoneHistory(link) { dependencies }
-            wirePhoneLook(link, this) { dependencies }
-            wirePhoneWall(link, this) { dependencies }
-            wirePhoneNavigation(link, this) { dependencies }
-            // Si ya hay una ventana a la vista (lo normal: lo crea onResume), el enlace lo sabe desde el principio.
-            if (MainActivity.anyVisible) link.visible(true)
-        }
-    }
-
-    /** El enlace si ya existe, sin crearlo (avisar que una ventana se ve o se ocultó no debe crearlo). */
-    fun phoneIfCreated(): PhoneLink? = if (phoneLazy.isInitialized()) phoneLazy.value else null
-
     // Se arma la primera vez que algo de la pantalla lo pide (no por el servicio de avisos).
     private val dependenciesLazy = lazy {
         val mapPackages = NAVIGATION_PACKAGES.toSet() +
@@ -96,7 +67,10 @@ class LiteDashApp : Application() {
         if (prefs.freshInstall && layouts.template(0) == null) layouts.setTemplate(0, FACTORY_DESIGN.template)
         prefs.adoptWidgetApps(layouts)
         Dependencies(
-            apps = AppRepository(this).apply { opener = SplitScreen::open },
+            apps = AppRepository(this).apply {
+                opener = SplitScreen::open
+                showAllMainApps = prefs.showAllMainApps
+            },
             music = music,
             navigation = NavigationRepository(this, listensTo),
             prefs = prefs,
@@ -106,7 +80,7 @@ class LiteDashApp : Application() {
             weather = WeatherRepository(this, prefs),
             // Los viajes solo se guardan con un celular vinculado (para verlos ahí); el enlace existe si lo hay (lo arma
             // MainActivity al verse) y su «vinculado» es estado en memoria: vincular con la app abierta empieza a guardar.
-            trip = TripRepository(this, bus).apply { keepsHistory = { keepsTripHistory(prefs.tripHistory, phoneIfCreated()?.paired == true) } },
+            trip = TripRepository(this, bus).apply { keepsHistory = { false } },
             reminders = ReminderRepository(this),
             wheel = WheelKeys(this, prefs),
             stats = Stats(this) { prefs.stats },
@@ -124,7 +98,6 @@ class LiteDashApp : Application() {
                 }
             },
             tpmsSaved = { TpmsRepository.hasSavedSource(this) },
-            phoneLazy = phoneLazy,
         ).also(HostWidgets::attach)
     }
     val dependencies: Dependencies by dependenciesLazy

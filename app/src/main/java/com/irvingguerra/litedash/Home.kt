@@ -119,7 +119,6 @@ import com.irvingguerra.litedash.feature.dashboard.Grid
 import com.irvingguerra.litedash.feature.dashboard.PageBackground
 import com.irvingguerra.litedash.feature.dashboard.Tile
 import com.irvingguerra.litedash.feature.dashboard.TileTypes
-import com.irvingguerra.litedash.feature.link.PhoneLink
 import com.irvingguerra.litedash.feature.music.MusicMode
 import com.irvingguerra.litedash.feature.music.MusicRepository
 import com.irvingguerra.litedash.feature.music.MusicTile
@@ -144,7 +143,7 @@ import kotlin.math.roundToInt
  * Lo que se ve en grande sobre el tablero, a pantalla completa (la barra de apps se queda): crece desde su widget
  * (o desde el centro, si se abrió con la barra o el volante).
  */
-enum class Expanded { MEDIA, MAP, PHONE }
+enum class Expanded { MEDIA, MAP }
 
 /** Qué panel está abierto encima del inicio (uno a la vez). */
 sealed interface Panel {
@@ -190,8 +189,6 @@ sealed interface Panel {
     data class CustomizeWidget(val tileId: String) : Panel
     /** Ajustes abiertos en Llantas (desde la vista de llantas o la pieza sin configurar). */
     data object TiresSettings : InSettings
-    /** Ajustes abiertos en Celular, donde se vincula LiteDash Connect (desde «Controla la música desde tu celular»). */
-    data object PhoneSettings : InSettings
 }
 
 /**
@@ -229,7 +226,6 @@ class Dependencies(
     private val obdSaved: () -> Boolean,
     private val tpmsLazy: Lazy<TpmsRepository>,
     private val tpmsSaved: () -> Boolean,
-    private val phoneLazy: Lazy<PhoneLink>,
 ) {
     /** Estado de Compose: las piezas que preguntaron antes de que existiera se vuelven a dibujar. */
     private val obdCreated = mutableStateOf(false)
@@ -257,15 +253,6 @@ class Dependencies(
 
     /** El escáner si ya existe, sin crearlo (una pieza solo quiere saber si está conectado). */
     fun obdIfCreated(): ObdRepository? = if (obdCreated.value) obdLazy.value else null
-
-    /**
-     * El enlace con LiteDash Connect (Ajustes → Celular). Se arma al volver a LiteDash solo si hay un celular
-     * vinculado, o al abrir Ajustes → Celular (el QR); sin vínculo no escucha la red ni busca nada.
-     */
-    val phone: PhoneLink get() = phoneLazy.value
-
-    /** El enlace si ya existe, sin crearlo (para el reporte). */
-    fun phoneIfCreated(): PhoneLink? = if (phoneLazy.isInitialized()) phoneLazy.value else null
 
     private val tpmsCreated = mutableStateOf(false)
 
@@ -382,7 +369,6 @@ fun TileContent(d: Dependencies, p: Tile, loaded: List<App>?, car: CarPackage?, 
         )
         TileTypes.CLOCK -> ClockTile(d.prefs.driverName.takeIf { p.flag(WidgetFlags.GREETING) }, clockWeather(d, p.data), date = p.flag(WidgetFlags.DATE))
         TileTypes.VOLUME -> VolumeTile(p.data, editing = actions.editing())
-        TileTypes.PHONE_SCREEN -> PhoneScreenTile(d, p.data, editing = actions.editing())
         TileTypes.APP_WINDOW -> AppWindowTile(
             d, p.id, appKeyOf(p.data)?.let { if (loaded == null) appOfKey(it) else d.apps.find(apps, it) }, editing = actions.editing(),
             onPick = { if (loaded != null) actions.onPanel(Panel.PickApp(p.id)) },
@@ -636,12 +622,8 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         if (!inFront) return@DisposableEffect onDispose {}
         val mine: (SoundPiece) -> Unit = { openSoundReport(it); panel = Panel.Report }
         d.music.onSoundReport = mine
-        // El Bluetooth de marca sin por dónde darle play ofrece LiteDash Connect: a Ajustes → Celular.
-        val link = { panel = Panel.PhoneSettings }
-        d.music.onPhoneLink = link
         onDispose {
             if (d.music.onSoundReport === mine) d.music.onSoundReport = null
-            if (d.music.onPhoneLink === link) d.music.onPhoneLink = null
         }
     }
     // Un Diseño recién aplicado (también desde «Diseños» al acomodar): se sale de acomodar, así al cerrar el panel sale
@@ -672,7 +654,19 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         else -> null
     }
 
+    var quickOpen by remember { mutableStateOf(false) }
+
+    fun triggerSwipeDown() {
+        when (d.prefs.swipeDownAction) {
+            SwipeDownAction.QUICK_PANEL -> quickOpen = true
+            SwipeDownAction.DRAWER -> { quickOpen = false; panel = Panel.Drawer }
+            SwipeDownAction.NOTIFICATIONS -> if (!expandNotificationsPanel(context)) quickOpen = true
+            SwipeDownAction.OFF -> Unit
+        }
+    }
+
     fun backToDashboard() {
+        quickOpen = false
         panel = null
         tiresLayer.open = false
         carLayer.open = false
@@ -758,8 +752,9 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         ServiceDistanceEffect(d)
     }
 
-    BackHandler(enabled = (panel != null || editing || expanded != null || carLayer.open || tiresLayer.open) && d.prefs.welcomeSeen) {
+    BackHandler(enabled = (quickOpen || panel != null || editing || expanded != null || carLayer.open || tiresLayer.open) && d.prefs.welcomeSeen) {
         when {
+            quickOpen -> quickOpen = false
             panel != null -> panel = backOf(panel)
             tiresLayer.open -> tiresLayer.open = false
             carLayer.open -> carLayer.open = false
@@ -1011,6 +1006,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                         panel = Panel.Workshop
                                     }
                                 }) else null,
+                                onSwipeDown = if (d.prefs.swipeDownAction != SwipeDownAction.OFF && !editing) ::triggerSwipeDown else null,
                             ) }
                             // Sin barra abajo (va al costado o está oculta) el tablero lleva su propio aire inferior
                             // (en pantallas sin barra de gestos las piezas quedaban pegadas al borde).
@@ -1046,6 +1042,7 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                             .onGloballyPositioned { board = it.boundsInRoot() }
                                             .graphicsLayer { translationX = pageShift.value },
                                         swipe = rememberPageSwipe(d.dashboard, pageShift, board?.width ?: 0f),
+                                        onSwipeDown = if (d.prefs.swipeDownAction != SwipeDownAction.OFF && !editing) ::triggerSwipeDown else null,
                                         onSettings = { optionsPanelOf(it.type, it.id)?.let { p -> panel = p } },
                                         // Los que tienen opciones (el auto 3D siempre: su tarjeta de fondo).
                                         hasSettings = { optionsPanelOf(it.type, it.id) != null },
@@ -1078,7 +1075,6 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                 if (shownBig != null) ExpandedLayer(expandedFrom?.let { tileBounds[it.id] }, { expandProgress.value }) {
                                     val close = { expanded = null }
                                     when (shownBig) {
-                                        Expanded.PHONE -> PhoneExpanded(d, close, Modifier.padding(6.dp))
                                         Expanded.MEDIA -> MediaScreen(
                                             d, mediaTab, onTab = { mediaTab = it; mediaBrowse = false }, close = close,
                                             onRadioSettings = { openRadioSettings(); panel = Panel.AppsSettings },
@@ -1118,7 +1114,6 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                                         if (calm && !isShortScreen()) ReminderBanner(d.reminders)
                                         if (calm && !isShortScreen()) EngineServiceBanner(d)
                                         if (calm && !isShortScreen()) ServiceDistanceBanner(d)
-                                        if (calm) PhoneScreenNotice(d) { page -> if (page == null) expand(Expanded.PHONE, null) else d.dashboard.goTo(page) }
                                         if (calm) d.updates?.Banner(onOpen = { openAbout(); panel = Panel.Updates })
                                         val newModel = d.cars.outdated?.takeIf { it.id == car?.id }
                                         if (calm && car != null && newModel != null && carNoticeClosed != newModel.id) {
@@ -1184,7 +1179,6 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
                             Panel.AppsSettings -> SettingsSection.APPS
                             Panel.NavigationSettings -> SettingsSection.NAVIGATION
                             Panel.TiresSettings -> SettingsSection.TIRES
-                            Panel.PhoneSettings -> SettingsSection.PHONE
                             Panel.Language, Panel.Appearance -> SettingsSection.APPEARANCE
                             else -> SettingsSection.CAR
                         },
@@ -1268,6 +1262,21 @@ fun Home(d: Dependencies, revision: Int, homePressed: Int) {
         if (parked) {
             KeepGpsWhileParked(d)
             FitShort { Parked(d, onWake = { parked = false; touched++ }) }
+        }
+
+        if (quickOpen && panel == null && d.prefs.welcomeSeen) {
+            FitShort {
+                QuickPanelOverlay(
+                    d = d,
+                    apps = apps,
+                    revision = revision,
+                    onDrawer = { quickOpen = false; panel = Panel.Drawer },
+                    onSettings = { quickOpen = false; panel = Panel.Settings },
+                    onScreenOff = { quickOpen = false; barActions.onScreenOff() },
+                    onUpdates = d.updates?.let { { quickOpen = false; openAbout(); panel = Panel.Updates } },
+                    onClose = { quickOpen = false },
+                )
+            }
         }
 
         // Animación de entrada con tu imagen, una vez por cada vez que se abre LiteDash (no al cambiar de idioma).
@@ -1438,12 +1447,20 @@ private fun TopBar(
     guide: (@Composable () -> Unit)?,
     /** Los datos del auto, antes del clima (null = ninguno). Con la hora en una pieza la barra lleva solo esto. */
     carData: (@Composable () -> Unit)?,
+    /** Downward swipe on the top bar to open quick shortcuts / drawer / notifications. */
+    onSwipeDown: (() -> Unit)? = null,
 ) {
     val c = LocalColors.current
     // Sin nada que mostrar (la hora ya está en una pieza), la barra no aparta espacio: el tablero sube.
-    if (!editing && !showTime && carData == null) return Spacer(Modifier.height(TOP_BAR_HIDDEN))
+    if (!editing && !showTime && carData == null) {
+        return Spacer(Modifier.height(TOP_BAR_HIDDEN).fillMaxWidth().swipeDown(onSwipeDown != null) { onSwipeDown?.invoke() })
+    }
     Row(
-        Modifier.fillMaxWidth().height(topBarHeight()).padding(horizontal = 24.dp),
+        Modifier
+            .fillMaxWidth()
+            .height(topBarHeight())
+            .swipeDown(onSwipeDown != null) { onSwipeDown?.invoke() }
+            .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

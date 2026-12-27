@@ -231,8 +231,8 @@ class Updater(
     }
 
     companion object {
-        /** Medio día entre revisiones en silencio: basta para enterarse el mismo día. */
-        const val QUIET_EVERY_MS = 12 * 60 * 60 * 1000L
+        /** Check every 15 minutes on resume so pushed OTA builds appear promptly without hitting GitHub rate limits. */
+        const val QUIET_EVERY_MS = 15 * 60 * 1000L
         private const val KEY_LAST = "last_check"
         private const val KEY_FOUND = "found"
         private const val KEY_DISMISSED = "dismissed"

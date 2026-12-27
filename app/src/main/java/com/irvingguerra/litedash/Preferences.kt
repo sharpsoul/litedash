@@ -131,6 +131,8 @@ internal object PrefKeys {
     const val BAR_POSITION = "bar_position"
     const val BAR_SIZE = "bar_size"
     const val DRAWER_COLUMNS = "drawer_columns"
+    const val SHOW_ALL_MAIN_APPS = "show_all_main_apps"
+    const val SWIPE_DOWN_ACTION = "swipe_down_action"
     const val BAR_VOLUME = "bar_volume"
     const val BAR_CLOCK = "bar_clock"
     const val BAR_APPS = "bar_apps"
@@ -314,6 +316,18 @@ enum class BarStyle(val stored: String) {
 
     companion object {
         fun fromStored(value: String?) = entries.firstOrNull { it.stored == value } ?: FLOATING
+    }
+}
+
+/** Action performed when swiping down on the home screen or top bar. */
+enum class SwipeDownAction(val stored: String) {
+    QUICK_PANEL("quick_panel"),
+    DRAWER("drawer"),
+    NOTIFICATIONS("notifications"),
+    OFF("off");
+
+    companion object {
+        fun fromStored(value: String?) = entries.firstOrNull { it.stored == value } ?: QUICK_PANEL
     }
 }
 
@@ -770,6 +784,10 @@ class Preferences(context: Context) {
     var barSize by mapped(PrefKeys.BAR_SIZE, BarSize::fromStored) { it.stored }
     /** Columnas del cajón de apps: 0 = automático (las que quepan), si no 4–8 ([DRAWER_COLUMN_CHOICES]). */
     var drawerColumns by int(PrefKeys.DRAWER_COLUMNS, 0)
+    /** Include all exported enabled ACTION_MAIN activities in the app drawer. */
+    var showAllMainApps by bool(PrefKeys.SHOW_ALL_MAIN_APPS, false)
+    /** What happens when swiping down on the home screen or top bar. */
+    var swipeDownAction by mapped(PrefKeys.SWIPE_DOWN_ACTION, SwipeDownAction::fromStored) { it.stored }
     var barStyle by mapped(PrefKeys.BAR_STYLE, BarStyle::fromStored) { it.stored }
 
     /** La barra de LiteDash oculta: solo se ve al acomodar el inicio (de ahí se entra a Ajustes). */
