@@ -5,6 +5,7 @@ import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1622,3 +1623,9 @@ private fun ExpandedLayer(from: Rect?, progress: () -> Float, content: @Composab
 
 /** El modelo nuevo cuyo aviso cerraste con ✕ en el inicio: no vuelve a salir hasta que se reinicie LiteDash. */
 private var carNoticeClosed by mutableStateOf<String?>(null)
+
+/** Opens the stereo's built-in Bluetooth app when present, otherwise Android Bluetooth settings. */
+internal fun openStereoBluetooth(d: Dependencies, context: Context): Boolean {
+    if (!d.music.bluetoothBuiltIn && d.music.openBluetoothApp()) return true
+    return openSystemScreen(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+}
