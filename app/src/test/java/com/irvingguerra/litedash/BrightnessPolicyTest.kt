@@ -25,7 +25,8 @@ class BrightnessPolicyTest {
 
     @Test
     fun convertsPercentToAndFromSystemRange() {
-        assertEquals(1, percentToSystemBrightness(0))
+        // 0% clamps to MIN_BRIGHTNESS (1%), and 1 * 255 / 100 = 2.
+        assertEquals(2, percentToSystemBrightness(0))
         assertEquals(255, percentToSystemBrightness(100))
         assertEquals(127, percentToSystemBrightness(50))
         assertEquals(1, systemBrightnessToPercent(1))
