@@ -416,7 +416,7 @@
     <string name="brightness_day">Día</string>
     <string name="brightness_night">Noche</string>
     <string name="brightness_level">%1$d %%</string>
-    <string name="brightness_all_apps_help">Con «Solo en LiteDash» no hace falta ningún permiso. Con «En todas las apps» cambia el brillo de toda la pantalla y Android pide permiso para modificar ajustes del sistema; el cambio de día a noche se aplica al volver a LiteDash.</string>
+    <string name="brightness_all_apps_help">Con «Solo en LiteDash» no hace falta ningún permiso. Con «En todas las apps» cambia el brillo de toda la pantalla y Android pide permiso para modificar ajustes del sistema; solo se aplica cuando cambia de día a noche y no sobrescribe tus ajustes manuales al volver.</string>
     <string name="brightness_only_litedash">Solo en LiteDash</string>
     <string name="brightness_all_apps">En todas las apps</string>
     <string name="brightness_permission">Falta el permiso: activa «Modificar ajustes del sistema» para LiteDash.</string>
@@ -1101,4 +1101,19 @@
     <string name="service_distance_since">Recorrido desde el último servicio</string>
     <string name="service_distance_due">Toca el servicio (kilometraje)</string>
     <string name="service_distance_done_question">¿Marcar el servicio como hecho? El recorrido para el siguiente empieza de nuevo.</string>
+    <string name="drawer_more_apps">Más apps</string>
+    <string name="drawer_less_apps">Menos apps</string>
+    <string name="quick_panel_title">Atajos rápidos</string>
+    <string name="quick_brightness_permission">Permitir brillo global</string>
+    <string name="quick_auto">Auto</string>
+    <string name="quick_360_camera">Cámara 360°</string>
+    <string name="quick_dvr">DVR</string>
+    <string name="quick_notifications">Notificaciones</string>
+    <string name="quick_light">Claro</string>
+    <string name="quick_dark">Oscuro</string>
+    <string name="swipe_down_title">Deslizar hacia abajo</string>
+    <string name="swipe_down_quick_panel">Panel rápido</string>
+    <string name="swipe_down_off">Desactivado</string>
+    <string name="swipe_down_help">Qué se abre al deslizar hacia abajo desde la barra superior o un hueco del inicio.</string>
+    <string name="quick_update">Actualizar</string>
 </resources>

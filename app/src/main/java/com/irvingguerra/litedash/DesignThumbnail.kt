@@ -228,13 +228,6 @@ private fun DrawScope.drawWidget(t: Tile, r: Rect, k: DesignColors, text: TextMe
                 drawRoundRect(c.accent, Offset(x, inner.bottom - fill), Size(w, fill), CornerRadius(w / 2))
             }
         }
-        TileTypes.PHONE_SCREEN -> {
-            // Un celular de pie sobre negro: el video.
-            drawRect(Color.Black, inner.topLeft, inner.size)
-            val h = inner.height * 0.8f
-            val w = min(h * 0.5f, inner.width * 0.8f)
-            drawRoundRect(c.textMuted, Offset(inner.center.x - w / 2, inner.center.y - h / 2), Size(w, h), CornerRadius(w * 0.15f))
-        }
         TileTypes.APP_WINDOW -> {
             // Una ventana: su franja de título y el cuerpo.
             val bar = inner.height * 0.16f

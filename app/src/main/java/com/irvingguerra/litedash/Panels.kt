@@ -146,6 +146,15 @@ fun DrawerPanel(d: Dependencies, loaded: List<App>?, close: () -> Unit) {
                     Typography.small, c.accent,
                     modifier = Modifier.clickable { choosing = !choosing }.padding(8.dp),
                 )
+                Label(
+                    stringResource(if (d.prefs.showAllMainApps) R.string.drawer_less_apps else R.string.drawer_more_apps),
+                    Typography.small, c.accent,
+                    modifier = Modifier.clickable {
+                        val next = !d.prefs.showAllMainApps
+                        d.prefs.showAllMainApps = next
+                        d.apps.showAllMainApps = next
+                    }.padding(8.dp),
+                )
                 if (hidden.isNotEmpty()) {
                     Label(
                         stringResource(if (showHidden) R.string.hide_hidden else R.string.show_hidden, hidden.size),
@@ -297,7 +306,7 @@ private fun ColumnScope.ScrollingColumns(minWidth: Dp, gap: Dp, content: @Compos
 private enum class AddGroup(val title: Int, val types: List<String>) {
     CAR(R.string.add_group_car, listOf(TileTypes.CAR, TileTypes.ROAD, TileTypes.IMAGE, TileTypes.SPEEDOMETER, TileTypes.GAUGE, TileTypes.TIRES, TileTypes.WORKSHOP, TileTypes.TRIP)),
     MEDIA(R.string.add_group_media, listOf(TileTypes.MUSIC, TileTypes.RADIO, TileTypes.VOLUME)),
-    ROAD(R.string.add_group_nav, listOf(TileTypes.MAP, TileTypes.PROJECTION, TileTypes.PHONE_SCREEN, TileTypes.APP_WINDOW, TileTypes.PHONE)),
+    ROAD(R.string.add_group_nav, listOf(TileTypes.MAP, TileTypes.PROJECTION, TileTypes.APP_WINDOW, TileTypes.PHONE)),
     INFO(R.string.add_group_info, listOf(TileTypes.CLOCK, TileTypes.WEATHER, TileTypes.THEME)),
     APPS(R.string.add_group_apps, listOf(TileTypes.APP, TileTypes.HOST_WIDGET)),
 }
@@ -410,7 +419,6 @@ internal fun iconOf(type: String) = when (type) {
     TileTypes.WORKSHOP -> Icons.engine
     TileTypes.THEME -> Icons.moon
     TileTypes.PROJECTION -> Icons.phoneCar
-    TileTypes.PHONE_SCREEN -> Icons.mobile
     TileTypes.TIRES -> Icons.tire
     TileTypes.HOST_WIDGET -> Icons.dashboard
     else -> Icons.apps

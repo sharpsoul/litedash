@@ -1,6 +1,5 @@
 package com.irvingguerra.litedash
 
-import com.irvingguerra.litedash.feature.tpms.TireSample
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,11 +16,6 @@ class TripHistoryTest {
         assertEquals(noon - 40 * 60_000L, trip.start)
         assertEquals(noon - 10 * 60_000L, trip.end)
         assertEquals(12_340, trip.meters)
-        val json = tripJson(trip)
-        assertEquals(trip.start, json.getLong("s"))
-        assertEquals(trip.end, json.getLong("e"))
-        assertEquals(12.3, json.getDouble("km"), 0.0)
-        assertEquals(25, json.getInt("min"))
     }
 
     @Test
@@ -40,13 +34,6 @@ class TripHistoryTest {
         assertEquals(trips[5], read.first())
         assertEquals(listOf(PastTrip(1, 2, 3, 4)), TripLog.decode("basura\n1,2,3,4\n9,2,3,4\n1,2,3\n1,x,3,4,5\n"))
         assertEquals(emptyList<PastTrip>(), TripLog.decode(""))
-    }
-
-    @Test
-    fun tireReadingsGoByTheHour() {
-        val hour = 3_600_000L
-        val samples = listOf(TireSample(10 * hour + 1, 230f), TireSample(10 * hour + 60_000, 232f), TireSample(12 * hour + 5, 228.44f))
-        assertEquals(listOf(10 * 3_600L to 231.0, 12 * 3_600L to 228.4), hourly(samples))
     }
 
     @Test

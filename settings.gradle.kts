@@ -29,7 +29,6 @@ include(":feature:navigation")
 include(":feature:map")
 include(":feature:obd")
 include(":feature:tpms")
-include(":feature:link")
 include(":benchmark")
 
 // Módulo Pro (repo privado litedash-pro, junto a esta carpeta): solo entra en la APK oficial. Sin él todo compila

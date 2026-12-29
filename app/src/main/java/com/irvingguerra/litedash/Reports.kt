@@ -33,7 +33,6 @@ import com.irvingguerra.litedash.core.ui.TextInput
 import com.irvingguerra.litedash.core.ui.Typography
 import com.irvingguerra.litedash.core.ui.storageReport
 import com.irvingguerra.litedash.feature.map.MapPacks
-import com.irvingguerra.litedash.feature.link.PhoneLink
 import com.irvingguerra.litedash.feature.music.AppProbe
 import com.irvingguerra.litedash.feature.music.SoundPiece
 import com.irvingguerra.litedash.feature.music.SystemSource
@@ -386,43 +385,14 @@ private suspend fun reportInfo(context: Context, d: Dependencies): String {
 }
 
 /**
- * LiteDash Connect pide el diagnóstico de la pantalla para su reporte (PROTOCOLO_LINK.md §5h): el mismo de aquí. Uno a
- * la vez y a lo más uno cada [PHONE_REPORT_GAP_MS] (lo demás se ignora: el celular manda el suyo sin el de la pantalla).
- */
-internal fun wirePhoneReport(link: PhoneLink, context: Context, deps: () -> Dependencies) {
-    var busy = false
-    var lastAt = 0L
-    link.onReport = report@{ id ->
-        val now = SystemClock.elapsedRealtime()
-        if (busy || (lastAt != 0L && now - lastAt < PHONE_REPORT_GAP_MS)) return@report
-        busy = true
-        lastAt = now
-        phoneScope.launch {
-            try {
-                link.sendReport(id, reportInfo(context, deps()))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "no se pudo armar el reporte para el celular", e)
-            } finally {
-                busy = false
-            }
-        }
-    }
-}
-
-private const val PHONE_REPORT_GAP_MS = 10_000L
-
-/**
- * Lo que va después de la línea del OBD: el celular (Ajustes → Celular; sin vínculo dice solo que no hay, sin armar el
- * enlace), el GPS (qué
+ * Lo que va después de la línea del OBD: el GPS (qué
  * proveedores escucha y su última falla), el clima guardado (de cuándo y por qué falló), las llantas (solo si su módulo
  * ya corre: el reporte no prende nada), Android Auto / CarPlay, las últimas teclas del volante, los autos instalados y
  * el último fallo al abrir una app (si hubo). Se lee en el hilo principal (todo es memoria); la línea de los mapas, que
  * revisa su caché en disco, la pone quien llama desde IO.
  */
 private fun reportExtras(d: Dependencies): (maps: String) -> String {
-    val before = listOf(d.phoneIfCreated()?.describe() ?: "Celular: sin vincular", projectionInfo(d), d.trip.describe())
+    val before = listOf(projectionInfo(d), d.trip.describe())
     val after = listOfNotNull(d.weather.describe(), d.tpmsIfCreated()?.describe(), d.wheel.describe(), d.cars.describe(), d.updates?.describe(), d.apps.describeOpenFailure())
     return { maps -> (before + maps + after).joinToString("\n") }
 }

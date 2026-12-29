@@ -100,6 +100,8 @@ fun Dashboard(
     onMove: ((Tile?) -> Unit)? = null,
     /** Con varias páginas: deslizar a lo ancho en un hueco o sobre un widget que no use el gesto (fuera del modo edición). */
     swipe: PageSwipe? = null,
+    /** Vertical swipe-down on empty space or a non-dragging widget (outside edit mode). */
+    onSwipeDown: (() -> Unit)? = null,
     /** Un toque en un hueco (fuera del modo edición; los widgets tienen su propia acción). */
     onTapEmpty: (() -> Unit)? = null,
     content: @Composable (Tile) -> Unit,
@@ -110,15 +112,61 @@ fun Dashboard(
     val currentOnChange by rememberUpdatedState(onChange)
     val currentLimits by rememberUpdatedState(limits)
     val currentOnTapEmpty by rememberUpdatedState(onTapEmpty)
-    // Deslizar a lo ancho cambia de página desde un hueco o desde cualquier widget que no use ese gesto (el mapa, tu
-    // auto y, para cambiar de canción o estación, Música y Radio sí lo usan y se lo quedan: les llega primero; #13).
-    val pageSwipe = if (swipe != null && !editing) Modifier.pointerInput(swipe) {
-        detectHorizontalDragGestures(onDragEnd = swipe.onEnd, onDragCancel = swipe.onEnd) { change, dx ->
-            change.consume()
-            swipe.onDrag(dx)
+    val currentOnSwipeDown by rememberUpdatedState(onSwipeDown)
+    // Deslizar a lo ancho cambia de página; deslizar hacia abajo abre atajos rápidos (el mapa, el auto y los sliders se
+    // quedan con el arrastre primero si lo consumen).
+    val dashboardGestures = if ((swipe != null || onSwipeDown != null) && !editing) Modifier.pointerInput(swipe, onSwipeDown != null) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = true)
+            val slop = viewConfiguration.touchSlop
+            val minSwipeDownPx = 64.dp.toPx()
+            var totalX = 0f
+            var totalY = 0f
+            var mode = SwipeAxis.NONE
+            var triggered = false
+            while (true) {
+                val ev = awaitPointerEvent()
+                val change = ev.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed || ev.changes.size > 1) {
+                    if (mode == SwipeAxis.HORIZONTAL) swipe?.onEnd()
+                    break
+                }
+                if (change.isConsumed) {
+                    if (mode == SwipeAxis.HORIZONTAL) swipe?.onEnd()
+                    break
+                }
+                val dx = change.position.x - change.previousPosition.x
+                val dy = change.position.y - change.previousPosition.y
+                totalX += dx
+                totalY += dy
+                if (mode == SwipeAxis.NONE) {
+                    mode = classifySwipeAxis(
+                        totalX = totalX,
+                        totalY = totalY,
+                        slop = slop,
+                        allowHorizontal = swipe != null,
+                        allowDown = currentOnSwipeDown != null,
+                    )
+                }
+                when (mode) {
+                    SwipeAxis.HORIZONTAL -> {
+                        change.consume()
+                        swipe?.onDrag(dx)
+                    }
+                    SwipeAxis.DOWN -> {
+                        change.consume()
+                        if (!triggered && totalY >= minSwipeDownPx) {
+                            triggered = true
+                            currentOnSwipeDown?.invoke()
+                            break
+                        }
+                    }
+                    SwipeAxis.NONE -> Unit
+                }
+            }
         }
     } else Modifier
-    BoxWithConstraints(modifier.fillMaxSize().then(pageSwipe)) {
+    BoxWithConstraints(modifier.fillMaxSize().then(dashboardGestures)) {
         val cellWidth = maxWidth / grid.columns
         val cellHeight = maxHeight / grid.rows
         val density = LocalDensity.current
@@ -356,4 +404,25 @@ fun Modifier.longPress(onLongPress: () -> Unit) = pointerInput(Unit) {
             }
         }
     }
+}
+
+/** Axis decided once a dashboard drag crosses touch slop. */
+internal enum class SwipeAxis { NONE, HORIZONTAL, DOWN }
+
+/**
+ * Classifies an unconsumed drag as horizontal page-swipe vs vertical swipe-down.
+ * Requires vertical drags to clearly exceed horizontal movement (1.2×) to avoid accidental triggers.
+ */
+internal fun classifySwipeAxis(
+    totalX: Float,
+    totalY: Float,
+    slop: Float,
+    allowHorizontal: Boolean,
+    allowDown: Boolean,
+): SwipeAxis {
+    val ax = kotlin.math.abs(totalX)
+    val ay = kotlin.math.abs(totalY)
+    if (allowDown && totalY > slop && totalY > ax * 1.2f) return SwipeAxis.DOWN
+    if (allowHorizontal && ax > slop && ax > ay) return SwipeAxis.HORIZONTAL
+    return SwipeAxis.NONE
 }

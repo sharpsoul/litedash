@@ -104,6 +104,19 @@ private fun BarSettings(d: Dependencies, apps: List<App>, inTab: Boolean, sectio
         )
         Label(stringResource(R.string.drawer_columns_help), Typography.small, c.textMuted)
     }
+    section(stringResource(R.string.swipe_down_title)) {
+        Segmented(
+            listOf(
+                SwipeDownAction.QUICK_PANEL to stringResource(R.string.swipe_down_quick_panel),
+                SwipeDownAction.DRAWER to stringResource(R.string.apps),
+                SwipeDownAction.NOTIFICATIONS to stringResource(R.string.quick_notifications),
+                SwipeDownAction.OFF to stringResource(R.string.swipe_down_off),
+            ),
+            prefs.swipeDownAction,
+            { prefs.swipeDownAction = it },
+        )
+        Label(stringResource(R.string.swipe_down_help), Typography.small, c.textMuted)
+    }
     // En la pestaña, oculta solo quedan los interruptores; en el panel se está acomodando y la barra se ve: va todo.
     if (prefs.barHidden && inTab) return
     // Ajustes ya va siempre.

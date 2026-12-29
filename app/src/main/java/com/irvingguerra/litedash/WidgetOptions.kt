@@ -129,7 +129,7 @@ fun clockWeather(d: Dependencies, data: String): WeatherRepository? =
 /** Los tipos que se personalizan aquí (los demás tienen su propio panel: medidores, mapa, imagen, auto). */
 val WIDGET_OPTIONS = setOf(
     TileTypes.CLOCK, TileTypes.WEATHER, TileTypes.TRIP, TileTypes.TIRES, TileTypes.WORKSHOP, TileTypes.MUSIC,
-    TileTypes.RADIO, TileTypes.VOLUME, TileTypes.APP, TileTypes.PHONE, TileTypes.PHONE_SCREEN, TileTypes.HOST_WIDGET, TileTypes.APP_WINDOW,
+    TileTypes.RADIO, TileTypes.VOLUME, TileTypes.APP, TileTypes.PHONE, TileTypes.HOST_WIDGET, TileTypes.APP_WINDOW,
 )
 
 /**
@@ -292,17 +292,6 @@ private fun WidgetOptionRows(d: Dependencies, tile: Tile, apps: List<App>, onPic
             // Quien ve subir el número sin que suba el sonido lo busca aquí: su ajuste vive en Ajustes → Apps → Música.
             Label(stringResource(R.string.option_volume_no_sound), Typography.small, c.textMuted)
             Button(stringResource(R.string.volume_keys), onSound)
-        }
-        TileTypes.PHONE_SCREEN -> {
-            Label(stringResource(R.string.option_phone_screen_view), Typography.label, c.textMuted)
-            Segmented(
-                listOf(
-                    WidgetFlags.PICTURE_FIT to stringResource(R.string.option_phone_screen_fit),
-                    WidgetFlags.PICTURE_FILL to stringResource(R.string.option_phone_screen_fill),
-                ),
-                WidgetFlags.value(tile.data, WidgetFlags.PICTURE) ?: WidgetFlags.PICTURE_FIT,
-                { d.dashboard.setData(tile.id, WidgetFlags.put(tile.data, WidgetFlags.PICTURE, it)) },
-            )
         }
         TileTypes.HOST_WIDGET -> HostWidgetOptions(tile, onPickWidget)
         TileTypes.APP -> {

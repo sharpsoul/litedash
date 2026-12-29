@@ -8,7 +8,7 @@ class HomeAfterIdleTest {
     // Reporte 2B67D7: tras unos minutos sin tocar, el cajón y Ajustes regresan solos al inicio.
     @Test
     fun report2B67D7_drawerAndSettingsGoBackHome() {
-        for (panel in listOf(Panel.Drawer, Panel.Settings, Panel.AppsSettings, Panel.Workshop, Panel.Report, Panel.PhoneSettings)) {
+        for (panel in listOf(Panel.Drawer, Panel.Settings, Panel.AppsSettings, Panel.Workshop, Panel.Report)) {
             assertTrue(panel.toString(), returnsHomeWhenIdle(2, panel, editing = false, keyboard = false))
         }
     }

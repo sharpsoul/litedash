@@ -29,7 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class App(val name: String, val pkg: String, val activity: String) {
+data class App(val name: String, val pkg: String, val activity: String, val hasLauncherCategory: Boolean = true) {
     val component get() = ComponentName(pkg, activity)
     /** Cómo se guarda una app en el tablero o el dock. */
     val key get() = "$pkg/$activity"
@@ -65,6 +65,19 @@ class AppRepository(context: Context) {
     @Volatile private var listLocale: Locale? = null
     /** Cuántas veces se olvidaron los íconos de cada paquete: una lectura que empezó antes no guarda el ícono viejo. */
     private val iconGenerations = HashMap<String, Int>()
+
+    /**
+     * When true, includes all exported enabled ACTION_MAIN activities in the drawer (not just LAUNCHER
+     * and auto-detected car/camera utilities). Useful for head units with custom vendor menus.
+     */
+    var showAllMainApps: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (apps != null) refresh(onlyIfChanged = false)
+        }
+
+    @Volatile private var listIncludeAll = false
 
     /**
      * Apps abribles en orden alfabético; null mientras carga la primera vez (o si Android no la dio: se vuelve a pedir
@@ -121,10 +134,12 @@ class AppRepository(context: Context) {
      */
     private fun refresh(onlyIfChanged: Boolean = false) {
         reload?.cancel()
+        val includeAll = showAllMainApps
         reload = scope.launch {
-            if (onlyIfChanged && apps != null && withContext(Dispatchers.IO) { unchanged() }) return@launch
+            if (onlyIfChanged && apps != null && listIncludeAll == includeAll && withContext(Dispatchers.IO) { unchanged() }) return@launch
             // Sin lista (Android no contestó): se queda la de antes y se vuelve a leer en el siguiente aviso o al volver.
-            val list = load() ?: return@launch
+            val list = load(includeAll) ?: return@launch
+            listIncludeAll = includeAll
             if (list != apps) apps = list
         }
     }
@@ -146,27 +161,78 @@ class AppRepository(context: Context) {
     }
 
     /** La lista de apps abribles; null si Android no la pudo dar (se reintenta la próxima vez). Fuera del hilo principal. */
-    private suspend fun load(): List<App>? = withContext(Dispatchers.IO) {
+    private suspend fun load(includeAll: Boolean): List<App>? = withContext(Dispatchers.IO) {
         // El número de cambios ANTES de leer: si algo cambia mientras, la siguiente vez sí se relee.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             listSeq = runCatching { pm.getChangedPackages(maxOf(listSeq, 0))?.sequenceNumber ?: maxOf(listSeq, 0) }.getOrDefault(-1)
             listLocale = Locale.getDefault()
         }
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        // El sistema caído o una lista demasiado grande para pasarla de un proceso a otro lanzan: sin esto LiteDash se
-        // cerraba (este scope no tiene manejador de errores).
-        val found = try {
-            pm.queryIntentActivities(intent, 0)
+        // Standard launcher activities.
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val launcherFound = try {
+            pm.queryIntentActivities(launcherIntent, 0)
         } catch (_: Exception) {
             listSeq = -1
             return@withContext null
         }
-        found
-            .filter { it.activityInfo.packageName != ownPackage }
-            // Una app rota que no deja leer su nombre sale con el de su paquete; la lista sigue.
-            .map { App(runCatching { it.loadLabel(pm).toString() }.getOrDefault(it.activityInfo.packageName), it.activityInfo.packageName, it.activityInfo.name) }
-            // Por idioma: "Ángel" junto a la A, no después de la Z.
-            .sortedWith(compareBy(Collator.getInstance()) { it.name })
+        val launcherApps = launcherFound
+            .filter { it.activityInfo.packageName != ownPackage && it.activityInfo.enabled }
+            .map {
+                App(
+                    runCatching { it.loadLabel(pm).toString() }.getOrDefault(it.activityInfo.packageName),
+                    it.activityInfo.packageName,
+                    it.activityInfo.name,
+                    hasLauncherCategory = true,
+                )
+            }
+        val launcherKeys = launcherApps.mapTo(HashSet()) { it.key }
+        val launcherPkgs = launcherApps.mapTo(HashSet()) { it.pkg }
+
+        // Extra car/TV/camera/vendor MAIN activities (e.g., 360° camera, AVM, DVR, FlyAudio).
+        val carModeApps = runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_CAR_MODE), 0)
+        }.getOrDefault(emptyList())
+        val leanbackApps = runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+        }.getOrDefault(emptyList())
+        val allMainApps = runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN), 0)
+        }.getOrDefault(emptyList())
+
+        val preferredKeys = HashSet<String>()
+        for (ri in carModeApps) preferredKeys += "${ri.activityInfo.packageName}/${ri.activityInfo.name}"
+        for (ri in leanbackApps) preferredKeys += "${ri.activityInfo.packageName}/${ri.activityInfo.name}"
+
+        val extraCandidates = (carModeApps + leanbackApps + allMainApps)
+            .filter { ri ->
+                val info = ri.activityInfo
+                info.packageName != ownPackage &&
+                    info.enabled &&
+                    info.exported &&
+                    "${info.packageName}/${info.name}" !in launcherKeys
+            }
+            .distinctBy { "${it.activityInfo.packageName}/${it.activityInfo.name}" }
+            .filter { ri ->
+                val info = ri.activityInfo
+                val key = "${info.packageName}/${info.name}"
+                when {
+                    includeAll -> true
+                    key in preferredKeys && info.packageName !in launcherPkgs -> true
+                    isCarUtilityApp(info.packageName, info.name) && info.packageName !in launcherPkgs -> true
+                    else -> false
+                }
+            }
+            .map {
+                App(
+                    runCatching { it.loadLabel(pm).toString() }.getOrDefault(it.activityInfo.packageName),
+                    it.activityInfo.packageName,
+                    it.activityInfo.name,
+                    hasLauncherCategory = false,
+                )
+            }
+
+        val collator = Collator.getInstance()
+        mergeAppLists(launcherApps, extraCandidates).sortedWith(compareBy(collator) { it.name })
     }
 
     private fun iconKey(app: App, sidePx: Int) = "${app.key}@$sidePx"
@@ -222,7 +288,7 @@ class AppRepository(context: Context) {
 
     fun open(context: Context, app: App) {
         val intent = Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .apply { if (app.hasLauncherCategory) addCategory(Intent.CATEGORY_LAUNCHER) }
             .setComponent(app.component)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         if (opener?.invoke(context, intent, app.pkg) == true) return
@@ -240,6 +306,34 @@ class AppRepository(context: Context) {
         const val ICONS_MIN = 2L * 1024 * 1024
         const val ICONS_MAX = 8L * 1024 * 1024
     }
+}
+
+private val CAR_UTILITY_KEYWORDS = listOf(
+    "avm", "360", "panoram", "aroundview", "surroundview", "birdview",
+    "camera", "dvr", "dashcam", "carcorder", "carrecord", "drivingrecord",
+    "backcar", "reverse", "avin", "cvbs", "rearview", "rearcam",
+    "flyaudio", "blaupunkt", "carsettings", "carinfo", "canbus",
+    "eq", "dsp", "equalizer", "aux", "tpms", "radar", "parking",
+)
+
+private val SPLIT_PARTS = Regex("[._/$]+")
+
+/**
+ * True when a package/activity name looks like a car head unit utility (360° camera, AVM, DVR,
+ * reverse camera, FlyAudio/Blaupunkt tool, DSP/EQ, etc.) that vendors often ship without CATEGORY_LAUNCHER.
+ */
+fun isCarUtilityApp(pkg: String, activity: String = ""): Boolean {
+    val combined = "$pkg.$activity".lowercase(Locale.ROOT)
+    if ("qihoo" in combined) return false
+    val parts = combined.split(SPLIT_PARTS).drop(1).filter { it.isNotEmpty() }
+    return parts.any { part -> CAR_UTILITY_KEYWORDS.any { kw -> part == kw || part.startsWith(kw) || part.endsWith(kw) } }
+}
+
+/** Merge standard launcher apps with extra discovered activities without duplicating keys. */
+fun mergeAppLists(launcher: List<App>, extra: List<App>): List<App> {
+    if (extra.isEmpty()) return launcher
+    val seen = launcher.mapTo(HashSet()) { it.key }
+    return launcher + extra.filter { seen.add(it.key) }
 }
 
 private fun Drawable.toBitmap(side: Int): Bitmap {
