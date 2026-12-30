@@ -7,7 +7,7 @@ import org.junit.Test
 
 class AppDiscoveryTest {
     @Test
-    fun detectsCarCameraAndFlyAudioUtilities() {
+    fun detectsCarCameraAndUtilityApps() {
         assertTrue(isCarUtilityApp("com.flyaudio.avm", "com.flyaudio.avm.MainActivity"))
         assertTrue(isCarUtilityApp("com.blaupunkt.camera360"))
         assertTrue(isCarUtilityApp("com.syu.dvr"))
@@ -17,10 +17,34 @@ class AppDiscoveryTest {
     }
 
     @Test
-    fun ignoresQihooAntivirusAndOrdinaryApps() {
+    fun ignoresLauncherDummyShortcutsAndOrdinaryApps() {
         assertFalse(isCarUtilityApp("com.qihoo360.mobilesafe"))
         assertFalse(isCarUtilityApp("com.spotify.music"))
         assertFalse(isCarUtilityApp("com.google.android.apps.maps"))
+        // Brand name alone must not match random activities (e.g., dummy Netflix/YouTube launcher shortcuts).
+        assertFalse(isCarUtilityApp("com.flyaudio.launcher", "com.flyaudio.launcher.NetflixActivity"))
+        assertFalse(isCarUtilityApp("com.blaupunkt.launcher", "com.blaupunkt.launcher.YouTubeActivity"))
+        // HOME launcher packages are excluded unless the activity itself is a camera/360°/AVM/DVR utility.
+        assertFalse(
+            shouldIncludeExtraApp(
+                pkg = "com.flyaudio.launcher",
+                activity = "com.flyaudio.launcher.NetflixActivity",
+                inLauncherPkgs = false,
+                isHomePkg = true,
+                isPreferred = true,
+                includeAll = true,
+            ),
+        )
+        assertTrue(
+            shouldIncludeExtraApp(
+                pkg = "com.flyaudio.launcher",
+                activity = "com.flyaudio.launcher.Avm360Activity",
+                inLauncherPkgs = false,
+                isHomePkg = true,
+                isPreferred = false,
+                includeAll = false,
+            ),
+        )
     }
 
     @Test
