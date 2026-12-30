@@ -188,7 +188,12 @@ class AppRepository(context: Context) {
         val launcherKeys = launcherApps.mapTo(HashSet()) { it.key }
         val launcherPkgs = launcherApps.mapTo(HashSet()) { it.pkg }
 
-        // Extra car/TV/camera/vendor MAIN activities (e.g., 360° camera, AVM, DVR, FlyAudio).
+        val homePkgs = runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+                .mapTo(HashSet()) { it.activityInfo.packageName }
+        }.getOrDefault(emptySet())
+
+        // Extra car/TV/camera/vendor MAIN activities (e.g., 360° camera, AVM, DVR).
         val carModeApps = runCatching {
             pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_CAR_MODE), 0)
         }.getOrDefault(emptyList())
@@ -215,12 +220,14 @@ class AppRepository(context: Context) {
             .filter { ri ->
                 val info = ri.activityInfo
                 val key = "${info.packageName}/${info.name}"
-                when {
-                    includeAll -> true
-                    key in preferredKeys && info.packageName !in launcherPkgs -> true
-                    isCarUtilityApp(info.packageName, info.name) && info.packageName !in launcherPkgs -> true
-                    else -> false
-                }
+                shouldIncludeExtraApp(
+                    pkg = info.packageName,
+                    activity = info.name,
+                    inLauncherPkgs = info.packageName in launcherPkgs,
+                    isHomePkg = info.packageName in homePkgs,
+                    isPreferred = key in preferredKeys,
+                    includeAll = includeAll,
+                )
             }
             .map {
                 App(
@@ -308,25 +315,55 @@ class AppRepository(context: Context) {
     }
 }
 
-private val CAR_UTILITY_KEYWORDS = listOf(
+private val CAMERA_KEYWORDS = listOf(
     "avm", "360", "panoram", "aroundview", "surroundview", "birdview",
     "camera", "dvr", "dashcam", "carcorder", "carrecord", "drivingrecord",
     "backcar", "reverse", "avin", "cvbs", "rearview", "rearcam",
-    "flyaudio", "blaupunkt", "carsettings", "carinfo", "canbus",
+)
+
+private val CAR_UTILITY_KEYWORDS = CAMERA_KEYWORDS + listOf(
+    "carsettings", "carinfo", "canbus",
     "eq", "dsp", "equalizer", "aux", "tpms", "radar", "parking",
 )
 
 private val SPLIT_PARTS = Regex("[._/$]+")
 
+private fun hasKeyword(text: String, keywords: List<String>): Boolean {
+    val lower = text.lowercase(Locale.ROOT)
+    if ("qihoo" in lower) return false
+    val parts = lower.split(SPLIT_PARTS).drop(1).filter { it.isNotEmpty() }
+    return parts.any { part -> keywords.any { kw -> part == kw || part.startsWith(kw) || part.endsWith(kw) } }
+}
+
 /**
  * True when a package/activity name looks like a car head unit utility (360° camera, AVM, DVR,
- * reverse camera, FlyAudio/Blaupunkt tool, DSP/EQ, etc.) that vendors often ship without CATEGORY_LAUNCHER.
+ * reverse camera, DSP/EQ, etc.) that vendors often ship without CATEGORY_LAUNCHER.
  */
-fun isCarUtilityApp(pkg: String, activity: String = ""): Boolean {
-    val combined = "$pkg.$activity".lowercase(Locale.ROOT)
-    if ("qihoo" in combined) return false
-    val parts = combined.split(SPLIT_PARTS).drop(1).filter { it.isNotEmpty() }
-    return parts.any { part -> CAR_UTILITY_KEYWORDS.any { kw -> part == kw || part.startsWith(kw) || part.endsWith(kw) } }
+fun isCarUtilityApp(pkg: String, activity: String = ""): Boolean =
+    hasKeyword("$pkg.$activity", CAR_UTILITY_KEYWORDS)
+
+/**
+ * Decides whether a non-LAUNCHER exported ACTION_MAIN activity should appear in the drawer.
+ * Excludes factory HOME launcher packages (which often expose dummy Netflix/YouTube shortcut
+ * activities), unless the activity name itself is a camera/360°/AVM/DVR utility.
+ */
+fun shouldIncludeExtraApp(
+    pkg: String,
+    activity: String,
+    inLauncherPkgs: Boolean,
+    isHomePkg: Boolean,
+    isPreferred: Boolean,
+    includeAll: Boolean,
+): Boolean {
+    if (isHomePkg) {
+        return hasKeyword(".$activity", CAMERA_KEYWORDS)
+    }
+    return when {
+        includeAll -> true
+        isPreferred && !inLauncherPkgs -> true
+        isCarUtilityApp(pkg, activity) && !inLauncherPkgs -> true
+        else -> false
+    }
 }
 
 /** Merge standard launcher apps with extra discovered activities without duplicating keys. */
